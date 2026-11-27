@@ -14,5 +14,9 @@ class BusinessConflict(BusinessError):
     """Raised when a business rule prevents an operation."""
 
 
+class EmailAlreadyUsed(BusinessConflict):
+    """Raised when an account is registered with an existing email address."""
+
+
 class AccessDenied(BusinessError):
     """Raised when a caller cannot access a resource."""
