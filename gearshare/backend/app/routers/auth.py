@@ -1,10 +1,18 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    status,
+)
+from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import DbSession
+from app.core.config import settings
+from app.core.security import create_access_token
 from app.repositories.user import UserRepository
-from app.schemas.user import UserCreate, UserRead
+from app.schemas.user import LoginResponse, UserCreate, UserRead
 from app.services.auth import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -24,3 +32,23 @@ AuthServiceDependency = Annotated[AuthService, Depends(get_auth_service)]
 )
 def register(payload: UserCreate, service: AuthServiceDependency) -> UserRead:
     return service.register(payload)
+
+
+@router.post("/login", response_model=LoginResponse)
+def login(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    service: AuthServiceDependency,
+) -> LoginResponse:
+    user = service.authenticate(form.username, form.password)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Email ou mot de passe incorrect",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return LoginResponse(
+        access_token=create_access_token(user.id),
+        token_type="bearer",
+        expires_in=settings.jwt_expire_minutes * 60,
+    )

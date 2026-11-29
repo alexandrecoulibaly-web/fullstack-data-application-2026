@@ -1,11 +1,14 @@
 from datetime import datetime, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.core.exceptions import EmailAlreadyUsed
-from app.core.security import verify_password
+from app.core.security import hash_password, verify_password
+from app.main import app
 from app.models.user import User
+from app.routers.auth import get_auth_service
 from app.schemas.user import UserCreate, UserRead
 from app.services.auth import AuthService
 
@@ -56,6 +59,76 @@ def test_registration_rejects_an_existing_email() -> None:
         AuthService(repository).register(payload)
 
     assert repository.added is None
+
+
+def test_authentication_returns_user_only_for_matching_credentials() -> None:
+    password = "a-strong-password"
+    user = User(
+        email="person@example.com",
+        password_hash=hash_password(password),
+    )
+    service = AuthService(FakeUserRepository(existing=user))
+
+    assert service.authenticate("person@example.com", password) is user
+    assert service.authenticate("person@example.com", "wrong-password") is None
+    assert service.authenticate("missing@example.com", password) is None
+
+
+def test_login_returns_bearer_token_for_form_credentials() -> None:
+    password = "a-strong-password"
+    user = User(
+        id=42,
+        email="person@example.com",
+        password_hash=hash_password(password),
+    )
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[get_auth_service] = lambda: AuthService(
+        FakeUserRepository(existing=user)
+    )
+    try:
+        response = TestClient(app).post(
+            "/auth/login",
+            data={"username": user.email, "password": password},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json()["token_type"] == "bearer"
+    assert response.json()["expires_in"] > 0
+
+
+@pytest.mark.parametrize(
+    ("username", "password"),
+    [
+        ("person@example.com", "wrong-password"),
+        ("missing@example.com", "a-strong-password"),
+    ],
+)
+def test_login_returns_same_bearer_401_for_invalid_credentials(
+    username: str, password: str
+) -> None:
+    user = User(
+        email="person@example.com",
+        password_hash=hash_password("a-strong-password"),
+    )
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[get_auth_service] = lambda: AuthService(
+        FakeUserRepository(existing=user)
+    )
+    try:
+        response = TestClient(app).post(
+            "/auth/login",
+            data={"username": username, "password": password},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Email ou mot de passe incorrect"}
+    assert response.headers["www-authenticate"] == "Bearer"
 
 
 @pytest.mark.parametrize("password", ["too-short", "x" * 129])

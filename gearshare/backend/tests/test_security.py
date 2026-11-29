@@ -1,8 +1,16 @@
 import hashlib
 import secrets
 import pytest
+import jwt
 
-from app.core.security import ALGORITHM, hash_password, verify_password
+from app.core.config import settings
+from app.core.security import (
+    ALGORITHM,
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 
 
 def test_hash_password_produces_different_hashes_for_same_password():
@@ -53,3 +61,15 @@ def test_verify_password_supports_different_iteration_counts():
 
     assert verify_password(password, stored_custom) is True
     assert verify_password("WrongPassword", stored_custom) is False
+
+
+def test_access_token_contains_only_required_claims_and_decodes_user_id():
+    token = create_access_token(42)
+
+    payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+
+    assert set(payload) == {"sub", "iat", "exp"}
+    assert payload["sub"] == "42"
+    assert isinstance(payload["iat"], int)
+    assert isinstance(payload["exp"], int)
+    assert decode_access_token(token) == 42
