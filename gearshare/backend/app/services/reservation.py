@@ -1,4 +1,4 @@
-from app.core.exceptions import BusinessConflict, ResourceNotFound
+from app.core.exceptions import AccessDenied, BusinessConflict, ResourceNotFound
 from app.models.reservation import Reservation
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
@@ -14,7 +14,7 @@ class ReservationService:
         self.reservations = reservations
         self.items = items
 
-    def create(self, payload: ReservationCreate) -> Reservation:
+    def create(self, payload: ReservationCreate, borrower_id: int) -> Reservation:
         item = self.items.get(payload.item_id)
         if item is None:
             raise ResourceNotFound(f"Item {payload.item_id} introuvable")
@@ -27,7 +27,9 @@ class ReservationService:
         ):
             raise BusinessConflict("Le créneau demandé est déjà réservé")
 
-        return self.reservations.add(Reservation(**payload.model_dump()))
+        return self.reservations.add(
+            Reservation(**payload.model_dump(), borrower_id=borrower_id)
+        )
 
     def list(
         self,
@@ -44,8 +46,13 @@ class ReservationService:
             raise ResourceNotFound(f"Réservation {reservation_id} introuvable")
         return reservation
 
-    def cancel(self, reservation_id: int) -> Reservation:
+    def cancel(self, reservation_id: int, user_id: int) -> Reservation:
         reservation = self.get(reservation_id)
+        if (
+            reservation.borrower_id != user_id
+            and reservation.item.owner_id != user_id
+        ):
+            raise AccessDenied("Vous ne pouvez pas annuler cette réservation")
         if reservation.statut != "active":
             raise BusinessConflict("Cette réservation n'est plus active")
         reservation.statut = "annulee"

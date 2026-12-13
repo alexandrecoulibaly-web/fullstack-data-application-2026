@@ -8,9 +8,10 @@ from fastapi import (
 )
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
 from app.core.security import create_access_token
+from app.models.user import User
 from app.repositories.user import UserRepository
 from app.schemas.user import LoginResponse, UserCreate, UserRead
 from app.services.auth import AuthService
@@ -52,3 +53,8 @@ def login(
         token_type="bearer",
         expires_in=settings.jwt_expire_minutes * 60,
     )
+
+
+@router.get("/me", response_model=UserRead)
+def get_me(user: CurrentUser) -> User:
+    return user

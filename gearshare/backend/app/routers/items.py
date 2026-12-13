@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 from app.repositories.item import ItemRepository
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
 from app.services.item import ItemService
@@ -29,8 +29,10 @@ def list_items(
 
 
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
-def create_item(payload: ItemCreate, service: ItemServiceDependency) -> ItemRead:
-    return service.create(payload)
+def create_item(
+    payload: ItemCreate, service: ItemServiceDependency, user: CurrentUser
+) -> ItemRead:
+    return service.create(payload, owner_id=user.id)
 
 
 @router.get("/{item_id}", response_model=ItemRead)
@@ -44,23 +46,27 @@ def get_item(
 def replace_item(
     payload: ItemCreate,
     service: ItemServiceDependency,
+    user: CurrentUser,
     item_id: int = Path(ge=1),
 ) -> ItemRead:
-    return service.replace(item_id, payload)
+    return service.replace(item_id, payload, user_id=user.id)
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
 def update_item(
     payload: ItemUpdate,
     service: ItemServiceDependency,
+    user: CurrentUser,
     item_id: int = Path(ge=1),
 ) -> ItemRead:
-    return service.update(item_id, payload)
+    return service.update(item_id, payload, user_id=user.id)
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_item(
-    service: ItemServiceDependency, item_id: int = Path(ge=1)
+    service: ItemServiceDependency,
+    user: CurrentUser,
+    item_id: int = Path(ge=1),
 ) -> Response:
-    service.delete(item_id)
+    service.delete(item_id, user_id=user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

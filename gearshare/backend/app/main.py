@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
+    AccessDenied,
     BusinessConflict,
     BusinessError,
     EmailAlreadyUsed,
@@ -14,6 +15,7 @@ from app.routers.reservations import router as reservations_router
 app = FastAPI(title="GearShare")
 
 BUSINESS_ERROR_STATUS_CODES = {
+    AccessDenied: 403,
     ResourceNotFound: 404,
     BusinessConflict: 409,
     EmailAlreadyUsed: 409,
