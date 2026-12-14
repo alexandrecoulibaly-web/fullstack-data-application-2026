@@ -60,26 +60,33 @@ vérifiés par les tests.
 
 ## Étape 9 — Relecture finale
 
-- `JWT_SECRET` reste dans l'environnement backend, est validé à au moins 32 octets et ne peut pas
-  conserver la valeur d'exemple.
-- `gearshare/.env` est ignoré et n'est pas suivi par Git; aucune entrée de cet environnement
-  n'apparaît dans l'historique Git examiné.
-- Le service frontend ne reçoit que `API_BASE_URL` et `COOKIE_SECURE`, pas `JWT_SECRET`.
-- Le hachage PBKDF2-HMAC-SHA256, les 600 000 itérations, le sel aléatoire et la comparaison en
-  temps constant restent en place. `password_hash` est absent des schémas de lecture.
-- Le JWT ne contient que `sub`, `iat` et `exp`; le décodage vérifie l'expiration et impose
-  explicitement HS256.
-- Les contrôles d'identité, de propriété, de longueur du mot de passe et les réponses génériques
-  du login restent couverts par les tests backend.
-- Le jeton est transmis par appel API; le cookie a les attributs attendus; les modifications
-  utilisent des méthodes `POST`/`PATCH`, jamais `GET`; les redirections `suivant` sont limitées
-  au site.
+| Contrôle | Résultat et vérification |
+|---|---|
+| Secret hors du code, au moins 32 octets | OK : backend configuré par environnement; valeur active mesurée à 64 caractères hexadécimaux, soit 32 octets représentés; valeur d'exemple inactive. La provenance cryptographique ne peut pas être prouvée par inspection seule. |
+| `.env` absent du dépôt et de l'historique | OK : ignoré par `gearshare/.gitignore`, non suivi, aucune entrée trouvée dans `git log --all -- gearshare/.env`. |
+| Aucun `JWT_SECRET` au frontend | OK : configuration Compose du frontend limitée à `API_BASE_URL` et `COOKIE_SECURE`; vérifié dans la configuration rendue. |
+| PBKDF2-HMAC-SHA256, 600 000 itérations, sel `secrets` et comparaison constante | OK : code et tests de hachage vérifiés. |
+| `password_hash` absent des schémas de lecture | OK : aucune occurrence dans `backend/app/schemas`. |
+| JWT restreint à `sub`, `iat`, `exp`; `exp` vérifié et algorithme explicite | OK : vérifié dans l'implémentation et les tests JWT. |
+| Utilisateur rechargé en base et réponses `401` uniformes avec `WWW-Authenticate` | OK : couverture des jetons absents, invalides, expirés et des comptes supprimés. |
+| Routes protégées, identité issue du JWT et propriété contrôlée dans les services | OK : tests anonymes de chaque route protégée, contrôles `403` pour un autre utilisateur et tests des rôles autorisés. Les lectures d'items demeurent publiques selon la matrice. Inscription et connexion restent publiques par conception. |
+| Même réponse de login pour email inconnu et mauvais mot de passe | OK : tests vérifient le même statut et le même corps. |
+| Longueur minimale et maximale du mot de passe | OK : tests aux limites du schéma (12 à 128 caractères). |
+| Aucun mot de passe dans les logs applicatifs | OK : aucune instruction de journalisation applicative trouvée; les valeurs du formulaire ne sont pas incluses dans les messages d'erreur. |
+| Jeton passé par appel API, cookie sûr et redirections locales | OK : tests du client API par utilisateur, du cookie, de `401`, du logout POST et de `suivant`. Aucun état de jeton n'est conservé dans `ApiClient`. |
+| Aucune mutation via GET | OK : les routes mutantes frontend sont POST/PATCH; `/deconnexion` répond `405` à GET dans les tests. |
 
 Les appels existants de hachage ne consignent pas les mots de passe. Les correspondances de la
 recherche de secrets concernent les noms de variables/champs, les tests et la valeur fictive du
 fichier d'exemple, pas la valeur privée de `.env`. Elle trouve aussi le mot de passe de démonstration
 `gearshare` dans `seances/seance-3-database/tp/tp-db/docker-compose.yml` : c'est un exemple de cours,
 pas un secret GearShare à réutiliser.
+
+La suite backend complète a passé **53 tests** avec la commande ci-dessous; les **9 tests frontend**
+ont également passé. Les tests backend d'authentification utilisent des repositories simulés : ils
+valident les règles et contrats HTTP, mais ne constituent pas une preuve d'inscription/login
+persistés contre la base réelle. La validation visuelle dans un navigateur et le scénario Alice/Bob
+avec deux sessions restent des vérifications manuelles avant remise.
 
 ## Pourquoi `401` et `403` sont différents
 
@@ -109,6 +116,12 @@ docker compose run --rm --no-deps backend python -m pytest tests/test_security.p
 Les tests d'autorisation utilisent des repositories simulés pour isoler les règles d'accès ; les
 tests existants de sécurité et d'authentification vérifient le hachage, le JWT, l'inscription et la
 connexion.
+
+La suite backend complète, comme dans la consigne de remise :
+
+```bash
+docker compose run --rm backend pytest -v
+```
 
 Les tests frontend se lancent avec :
 

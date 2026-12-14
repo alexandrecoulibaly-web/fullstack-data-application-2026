@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 
 import jwt
@@ -153,6 +154,103 @@ def test_protected_route_returns_bearer_401_without_credentials(path):
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("POST", "/items", {"titre": "Vélo", "tarif_jour": 8.5}),
+        ("PUT", "/items/1", {"titre": "Vélo", "tarif_jour": 8.5}),
+        ("PATCH", "/items/1", {"titre": "Nouveau vélo"}),
+        ("DELETE", "/items/1", None),
+        (
+            "POST",
+            "/reservations",
+            {
+                "item_id": 1,
+                "date_debut": "2026-12-20",
+                "date_fin": "2026-12-21",
+            },
+        ),
+        ("GET", "/reservations", None),
+        ("GET", "/reservations/1", None),
+        ("PATCH", "/reservations/1", {"statut": "annulee"}),
+    ],
+)
+def test_every_protected_item_and_reservation_route_rejects_anonymous_requests(
+    method, path, payload
+):
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[deps.get_db] = lambda: None
+    try:
+        response = TestClient(app).request(method, path, json=payload)
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_item_reads_are_public():
+    item = SimpleNamespace(
+        id=1,
+        owner_id=2,
+        titre="Vélo",
+        description=None,
+        tarif_jour=Decimal("8.50"),
+        disponible=True,
+        owner=SimpleNamespace(id=2, display_name="Bob"),
+    )
+    service = SimpleNamespace(
+        list=lambda **_kwargs: [],
+        get=lambda _item_id: item,
+    )
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[deps.get_db] = lambda: None
+    app.dependency_overrides[get_item_service] = lambda: service
+    try:
+        client = TestClient(app)
+        list_response = client.get("/items")
+        detail_response = client.get("/items/1")
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+    assert list_response.status_code == 200
+    assert list_response.json() == []
+    assert detail_response.status_code == 200
+    assert detail_response.json()["owner_id"] == 2
+
+
+@pytest.mark.parametrize(
+    ("method", "payload"),
+    [
+        ("PUT", {"titre": "Vélo modifié", "tarif_jour": 10}),
+        ("PATCH", {"titre": "Vélo modifié"}),
+        ("DELETE", None),
+    ],
+)
+def test_item_mutation_routes_return_403_for_another_user(method, payload):
+    item = SimpleNamespace(id=7, owner_id=1)
+    bob = User(
+        id=2,
+        email="bob@example.com",
+        password_hash="unused",
+        display_name="Bob",
+    )
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[deps.get_current_user] = lambda: bob
+    app.dependency_overrides[get_item_service] = lambda: ItemService(
+        FakeItemRepository(item)
+    )
+    try:
+        response = TestClient(app).request(method, "/items/7", json=payload)
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+    assert response.status_code == 403
 
 
 def test_item_mutations_reject_non_owner():
