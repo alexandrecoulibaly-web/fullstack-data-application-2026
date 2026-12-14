@@ -4,6 +4,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api_client import ApiError, api_client
+from app.auth import Token
 from app.templating import templates
 
 router = APIRouter()
@@ -25,9 +26,13 @@ def new_item_page(request: Request) -> HTMLResponse:
 
 
 @router.get("/items/{item_id}", response_class=HTMLResponse)
-def item_detail_page(request: Request, item_id: int) -> HTMLResponse:
+def item_detail_page(
+    request: Request, item_id: int, token: Token
+) -> HTMLResponse:
     item = api_client.get_item(item_id)
-    reservations = api_client.list_reservations(item_id)
+    reservations = (
+        api_client.list_reservations(item_id, access_token=token) if token else []
+    )
     return templates.TemplateResponse(
         request,
         "items/detail.html",
@@ -43,6 +48,7 @@ def item_detail_page(request: Request, item_id: int) -> HTMLResponse:
 @router.post("/items")
 def create_item_page(
     request: Request,
+    token: Token,
     titre: Annotated[str, Form()],
     description: Annotated[str, Form()],
     tarif_jour: Annotated[float, Form()],
@@ -53,8 +59,8 @@ def create_item_page(
             titre,
             description or None,
             tarif_jour,
-            disponible,
-            owner_id=1,  # TODO séance 5 : utiliser l'utilisateur connecté
+            access_token=token,
+            disponible=disponible,
         )
     except ApiError as exc:
         if exc.status_code != 422:

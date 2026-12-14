@@ -35,15 +35,25 @@ class ApiError(Exception):
         return [str(self.detail)]
 
 
-
-
 class ApiClient:
     """Porte d'entrée unique du frontend vers l'API du backend."""
 
     def __init__(self, base_url: str, timeout: float = 10) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)
 
-    def _send(self, method: str, url: str, **kwargs: Any) -> Any:
+    def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        access_token: str | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        headers = dict(kwargs.pop("headers", {}))
+        if access_token:
+            headers["Authorization"] = f"Bearer {access_token}"
+        if headers:
+            kwargs["headers"] = headers
         try:
             response = self._http.request(method, url, **kwargs)
         except httpx.RequestError as exc:
@@ -62,22 +72,50 @@ class ApiClient:
     def get_item(self, item_id: int) -> dict[str, Any]:
         return self._send("GET", f"/items/{item_id}")
 
-    def list_reservations(self, item_id: int) -> list[dict[str, Any]]:
-        return self._send("GET", "/reservations", params={"item_id": item_id})
+    def login(self, email: str, password: str) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            "/auth/login",
+            data={"username": email, "password": password},
+        )
+
+    def register(
+        self, email: str, password: str, display_name: str
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            "/auth/register",
+            json={
+                "email": email,
+                "password": password,
+                "display_name": display_name,
+            },
+        )
+
+    def list_reservations(
+        self, item_id: int, *, access_token: str | None
+    ) -> list[dict[str, Any]]:
+        return self._send(
+            "GET",
+            "/reservations",
+            params={"item_id": item_id},
+            access_token=access_token,
+        )
 
     def create_item(
         self,
         titre: str,
         description: str | None,
         tarif_jour: float,
+        *,
+        access_token: str | None,
         disponible: bool = True,
-        owner_id: int = 1,
     ) -> dict[str, Any]:
         return self._send(
             "POST",
             "/items",
+            access_token=access_token,
             json={
-                "owner_id": owner_id,
                 "titre": titre,
                 "description": description,
                 "tarif_jour": tarif_jour,
@@ -90,25 +128,31 @@ class ApiClient:
         item_id: int,
         date_debut: date,
         date_fin: date,
-        borrower_id: int = 1,
+        *,
+        access_token: str | None,
     ) -> dict[str, Any]:
         return self._send(
             "POST",
             "/reservations",
+            access_token=access_token,
             json={
                 "item_id": item_id,
-                "borrower_id": borrower_id,
                 "date_debut": date_debut.isoformat(),
                 "date_fin": date_fin.isoformat(),
             },
         )
 
     def cancel_reservation(
-        self, reservation_id: int, statut: str = "annulee"
+        self,
+        reservation_id: int,
+        statut: str = "annulee",
+        *,
+        access_token: str | None,
     ) -> dict[str, Any]:
         return self._send(
             "PATCH",
             f"/reservations/{reservation_id}",
+            access_token=access_token,
             json={"statut": statut},
         )
 

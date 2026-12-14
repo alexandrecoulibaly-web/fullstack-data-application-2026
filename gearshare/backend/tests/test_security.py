@@ -2,8 +2,9 @@ import hashlib
 import secrets
 import pytest
 import jwt
+from pydantic import ValidationError
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.security import (
     ALGORITHM,
     create_access_token,
@@ -73,3 +74,22 @@ def test_access_token_contains_only_required_claims_and_decodes_user_id():
     assert isinstance(payload["iat"], int)
     assert isinstance(payload["exp"], int)
     assert decode_access_token(token) == 42
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "secret",
+        "x" * 31,
+        "replace-with-a-random-secret-at-least-32-bytes-long",
+    ],
+)
+def test_settings_reject_jwt_secrets_shorter_than_32_bytes(secret: str):
+    with pytest.raises(ValidationError):
+        Settings(database_url="sqlite://", jwt_secret=secret)
+
+
+def test_settings_accept_a_jwt_secret_of_32_bytes():
+    configured = Settings(database_url="sqlite://", jwt_secret="x" * 32)
+
+    assert configured.jwt_secret == "x" * 32
