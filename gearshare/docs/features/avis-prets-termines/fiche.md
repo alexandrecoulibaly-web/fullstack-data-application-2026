@@ -1,6 +1,6 @@
 # Fiche feature — Avis sur les prêts terminés
 
-**Statut** : brouillon  
+**Statut** : validee  
 **Auteurs** :  
 **Date** : 2026-12-16
 
