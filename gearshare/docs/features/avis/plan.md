@@ -146,7 +146,7 @@ Les commandes sont lancées depuis `gearshare/`. L'ordre est base → règles m�
 - **Vérification** :
 
   ```bash
-  python -m unittest discover -s tests
+  docker compose run --rm -v .\frontend\tests:/code/tests frontend python -m unittest discover -s tests -v
   ```
 
   À exécuter depuis `gearshare/frontend/`.

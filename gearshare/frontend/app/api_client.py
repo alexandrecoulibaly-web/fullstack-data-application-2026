@@ -72,6 +72,12 @@ class ApiClient:
     def get_item(self, item_id: int) -> dict[str, Any]:
         return self._send("GET", f"/items/{item_id}")
 
+    def get_item_reviews(self, item_id: int) -> dict[str, Any]:
+        return self._send("GET", f"/items/{item_id}/reviews")
+
+    def get_me(self, *, access_token: str | None) -> dict[str, Any]:
+        return self._send("GET", "/auth/me", access_token=access_token)
+
     def login(self, email: str, password: str) -> dict[str, Any]:
         return self._send(
             "POST",
@@ -154,6 +160,30 @@ class ApiClient:
             f"/reservations/{reservation_id}",
             access_token=access_token,
             json={"statut": statut},
+        )
+
+    def complete_reservation(
+        self, reservation_id: int, *, access_token: str | None
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/complete",
+            access_token=access_token,
+        )
+
+    def create_review(
+        self,
+        reservation_id: int,
+        note: int,
+        commentaire: str | None,
+        *,
+        access_token: str | None,
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/reviews",
+            access_token=access_token,
+            json={"note": note, "commentaire": commentaire},
         )
 
 

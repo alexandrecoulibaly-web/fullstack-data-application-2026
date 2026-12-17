@@ -1,42 +1,14 @@
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app.api_client import ApiError, api_client
 from app.auth import Token
-from app.templating import templates
+from app.routers.items import render_item_detail
 
 router = APIRouter()
-
-
-def render_item_detail(
-    request: Request,
-    item_id: int,
-    token: str | None,
-    *,
-    erreurs: list[str] | None = None,
-    saisie: dict[str, Any] | None = None,
-    message: str | None = None,
-    status_code: int = 200,
-) -> Response:
-    item = api_client.get_item(item_id)
-    reservations = (
-        api_client.list_reservations(item_id, access_token=token) if token else []
-    )
-    return templates.TemplateResponse(
-        request,
-        "items/detail.html",
-        {
-            "item": item,
-            "reservations": reservations,
-            "erreurs": erreurs or [],
-            "saisie": saisie or {},
-            "message": message,
-        },
-        status_code=status_code,
-    )
 
 
 @router.post("/items/{item_id}/reservations")
@@ -93,3 +65,61 @@ def cancel_reservation_page(
             status_code=409,
         )
     return RedirectResponse(f"/items/{item_id}", status_code=303)
+
+
+@router.post("/reservations/{reservation_id}/complete")
+def complete_reservation_page(
+    request: Request,
+    reservation_id: int,
+    token: Token,
+    item_id: Annotated[int, Form()],
+) -> Response:
+    try:
+        reservation = api_client.complete_reservation(
+            reservation_id,
+            access_token=token,
+        )
+    except ApiError as exc:
+        if exc.status_code not in (403, 409, 422):
+            raise
+        return render_item_detail(
+            request,
+            item_id,
+            token,
+            erreurs=exc.messages(),
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(
+        f"/items/{reservation['item_id']}?reservation=terminee",
+        status_code=303,
+    )
+
+
+@router.post("/reservations/{reservation_id}/reviews")
+def create_review_page(
+    request: Request,
+    reservation_id: int,
+    token: Token,
+    item_id: Annotated[int, Form()],
+    note: Annotated[int, Form()],
+    commentaire: Annotated[str, Form(max_length=500)] = "",
+) -> Response:
+    try:
+        api_client.create_review(
+            reservation_id,
+            note,
+            commentaire or None,
+            access_token=token,
+        )
+    except ApiError as exc:
+        if exc.status_code not in (403, 409, 422):
+            raise
+        return render_item_detail(
+            request,
+            item_id,
+            token,
+            erreurs=exc.messages(),
+            saisie={"note": note, "commentaire": commentaire},
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(f"/items/{item_id}?avis=ok", status_code=303)

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -8,6 +8,46 @@ from app.auth import Token
 from app.templating import templates
 
 router = APIRouter()
+
+
+def render_item_detail(
+    request: Request,
+    item_id: int,
+    token: str | None,
+    *,
+    erreurs: list[str] | None = None,
+    saisie: dict[str, Any] | None = None,
+    message: str | None = None,
+    status_code: int = 200,
+) -> Response:
+    item = api_client.get_item(item_id)
+    avis = api_client.get_item_reviews(item_id)
+    current_user = api_client.get_me(access_token=token) if token else None
+    reservations = (
+        api_client.list_reservations(item_id, access_token=token) if token else []
+    )
+    if message is None:
+        if request.query_params.get("reservation") == "ok":
+            message = "Votre réservation est enregistrée."
+        elif request.query_params.get("reservation") == "terminee":
+            message = "La réservation est clôturée."
+        elif request.query_params.get("avis") == "ok":
+            message = "Votre avis est enregistré."
+
+    return templates.TemplateResponse(
+        request,
+        "items/detail.html",
+        {
+            "item": item,
+            "avis": avis,
+            "current_user": current_user,
+            "reservations": reservations,
+            "erreurs": erreurs or [],
+            "saisie": saisie or {},
+            "message": message,
+        },
+        status_code=status_code,
+    )
 
 
 @router.get("/items", response_class=HTMLResponse)
@@ -29,20 +69,7 @@ def new_item_page(request: Request) -> HTMLResponse:
 def item_detail_page(
     request: Request, item_id: int, token: Token
 ) -> HTMLResponse:
-    item = api_client.get_item(item_id)
-    reservations = (
-        api_client.list_reservations(item_id, access_token=token) if token else []
-    )
-    return templates.TemplateResponse(
-        request,
-        "items/detail.html",
-        {
-            "item": item,
-            "reservations": reservations,
-            "erreurs": [],
-            "saisie": {},
-        },
-    )
+    return render_item_detail(request, item_id, token)
 
 
 @router.post("/items")
