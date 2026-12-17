@@ -45,6 +45,10 @@ services:
   migrate:
     image: gearshare-backend
     env_file: .env
+    volumes:
+      - ./backend/app:/code/app
+      - ./backend/alembic:/code/alembic
+      - ./backend/alembic.ini:/code/alembic.ini
     depends_on:
       db:
         condition: service_healthy
