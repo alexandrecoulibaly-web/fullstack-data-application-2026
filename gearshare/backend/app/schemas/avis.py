@@ -16,3 +16,17 @@ class AvisRead(BaseModel):
     note: int
     commentaire: str | None
     created_at: datetime
+
+
+class AvisPublicRead(BaseModel):
+    reservation_id: int
+    note: int
+    commentaire: str | None
+    created_at: datetime
+    display_name: str
+
+
+class ItemAvisRead(BaseModel):
+    avis_count: int
+    avis_average: float | None
+    avis: list[AvisPublicRead]

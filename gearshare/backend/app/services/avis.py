@@ -3,12 +3,33 @@ from decimal import Decimal, ROUND_HALF_UP
 from app.core.exceptions import AccessDenied, BusinessConflict, ResourceNotFound
 from app.models.avis import Avis
 from app.repositories.avis import AvisRepository
-from app.schemas.avis import AvisCreate
+from app.schemas.avis import AvisCreate, AvisPublicRead, ItemAvisRead
 
 
 class AvisService:
     def __init__(self, avis: AvisRepository) -> None:
         self.avis = avis
+
+    def list_for_item(self, item_id: int) -> ItemAvisRead:
+        item = self.avis.get_item(item_id)
+        if item is None:
+            raise ResourceNotFound(f"Item {item_id} introuvable")
+
+        reviews = self.avis.list_for_item(item_id)
+        return ItemAvisRead(
+            avis_count=item.avis_count,
+            avis_average=item.avis_average,
+            avis=[
+                AvisPublicRead(
+                    reservation_id=review.reservation_id,
+                    note=review.note,
+                    commentaire=review.commentaire,
+                    created_at=review.created_at,
+                    display_name=display_name,
+                )
+                for review, display_name in reviews
+            ],
+        )
 
     def create(
         self, reservation_id: int, payload: AvisCreate, borrower_id: int

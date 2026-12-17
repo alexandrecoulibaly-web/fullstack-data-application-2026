@@ -19,6 +19,19 @@ class FakeAvisRepository:
         self.existing = existing
         self.added = None
         self.lock_events = []
+        self.public_reviews = []
+        self.item_lookups = []
+        self.public_review_reads = 0
+
+    def get_item(self, item_id: int):
+        self.item_lookups.append(item_id)
+        if self.item is not None and self.item.id == item_id:
+            return self.item
+        return None
+
+    def list_for_item(self, item_id: int):
+        self.public_review_reads += 1
+        return self.public_reviews
 
     def get_reservation_for_update(self, reservation_id: int):
         self.lock_events.append("reservation")
@@ -240,3 +253,89 @@ def test_review_updates_locked_item_aggregates_with_half_up_rounding():
     assert item.avis_count == 4
     assert item.avis_total_notes == 9
     assert item.avis_average == Decimal("2.3")
+
+
+def test_ac_03_1_public_item_reviews_include_average_count_and_individual_reviews():
+    repository = FakeAvisRepository(
+        None, _item(count=2, total=9, average=Decimal("4.5"))
+    )
+    repository.public_reviews = [
+        (
+            SimpleNamespace(
+                reservation_id=12,
+                note=5,
+                commentaire="Très bon matériel",
+                created_at=datetime(2026, 12, 17, tzinfo=timezone.utc),
+                borrower_id=2,
+            ),
+            "Borrower",
+        ),
+        (
+            SimpleNamespace(
+                reservation_id=11,
+                note=4,
+                commentaire=None,
+                created_at=datetime(2026, 12, 16, tzinfo=timezone.utc),
+                borrower_id=3,
+            ),
+            "Another borrower",
+        ),
+    ]
+    client, previous_overrides = _client(AvisService(repository))
+    try:
+        response = client.get("/items/7/reviews")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "avis_count": 2,
+        "avis_average": 4.5,
+        "avis": [
+            {
+                "reservation_id": 12,
+                "note": 5,
+                "commentaire": "Très bon matériel",
+                "created_at": "2026-12-17T00:00:00Z",
+                "display_name": "Borrower",
+            },
+            {
+                "reservation_id": 11,
+                "note": 4,
+                "commentaire": None,
+                "created_at": "2026-12-16T00:00:00Z",
+                "display_name": "Another borrower",
+            },
+        ],
+    }
+    assert repository.item_lookups == [7]
+    assert repository.public_review_reads == 1
+
+
+def test_ac_03_2_item_without_reviews_has_empty_list_and_null_average():
+    repository = FakeAvisRepository(None, _item())
+    client, previous_overrides = _client(AvisService(repository))
+    try:
+        response = client.get("/items/7/reviews")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "avis_count": 0,
+        "avis_average": None,
+        "avis": [],
+    }
+    assert repository.public_review_reads == 1
+
+
+def test_ac_03_3_reviews_for_missing_item_return_not_found():
+    repository = FakeAvisRepository(None, None)
+    client, previous_overrides = _client(AvisService(repository))
+    try:
+        response = client.get("/items/7/reviews")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 404
+    assert repository.public_review_reads == 0
