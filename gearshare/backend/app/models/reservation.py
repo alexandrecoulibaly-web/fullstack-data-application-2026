@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, String
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -28,6 +28,10 @@ class Reservation(Base):
     statut: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default="active"
     )
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     item: Mapped["Item"] = relationship(back_populates="reservations")
     borrower: Mapped["User"] = relationship(back_populates="reservations")
+    avis: Mapped["Avis | None"] = relationship(
+        back_populates="reservation", cascade="all, delete-orphan"
+    )

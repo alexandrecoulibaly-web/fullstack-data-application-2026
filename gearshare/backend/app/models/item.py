@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -35,6 +36,13 @@ class Item(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    avis_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    avis_total_notes: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    avis_average: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))
 
     owner: Mapped["User"] = relationship(back_populates="items")
     reservations: Mapped[list["Reservation"]] = relationship(
