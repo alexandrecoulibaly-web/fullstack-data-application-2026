@@ -72,6 +72,27 @@ class ApiClient:
     def get_item(self, item_id: int) -> dict[str, Any]:
         return self._send("GET", f"/items/{item_id}")
 
+    def list_favorites(self, *, access_token: str | None) -> list[dict[str, Any]]:
+        return self._send("GET", "/favorites", access_token=access_token)
+
+    def add_favorite(
+        self, item_id: int, *, access_token: str | None
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            f"/favorites/{item_id}",
+            access_token=access_token,
+        )
+
+    def remove_favorite(
+        self, item_id: int, *, access_token: str | None
+    ) -> None:
+        self._send(
+            "DELETE",
+            f"/favorites/{item_id}",
+            access_token=access_token,
+        )
+
     def get_item_reviews(self, item_id: int) -> dict[str, Any]:
         return self._send("GET", f"/items/{item_id}/reviews")
 

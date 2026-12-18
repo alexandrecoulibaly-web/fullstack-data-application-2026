@@ -68,6 +68,10 @@ class AvisFlowTests(unittest.TestCase):
                 "app.routers.items.api_client.list_reservations",
                 return_value=reservations,
             ),
+            patch(
+                "app.routers.items.api_client.list_favorites",
+                return_value=[],
+            ),
         )
 
     def test_api_client_uses_tokens_only_for_protected_review_calls(self) -> None:
@@ -132,7 +136,7 @@ class AvisFlowTests(unittest.TestCase):
             current_user={"id": 1},
             reservations=[ACTIVE_RESERVATION],
         )
-        with mocks[0], mocks[1], mocks[2], mocks[3]:
+        with mocks[0], mocks[1], mocks[2], mocks[3], mocks[4]:
             response = self.client.get("/items/7")
 
         self.assertEqual(response.status_code, 200)
@@ -144,7 +148,7 @@ class AvisFlowTests(unittest.TestCase):
             current_user={"id": 3},
             reservations=[ACTIVE_RESERVATION],
         )
-        with mocks[0], mocks[1], mocks[2], mocks[3]:
+        with mocks[0], mocks[1], mocks[2], mocks[3], mocks[4]:
             response = self.client.get("/items/7")
 
         self.assertEqual(response.status_code, 200)
@@ -178,6 +182,10 @@ class AvisFlowTests(unittest.TestCase):
             patch(
                 "app.routers.items.api_client.list_reservations",
                 return_value=[COMPLETED_RESERVATION],
+            ),
+            patch(
+                "app.routers.items.api_client.list_favorites",
+                return_value=[],
             ),
         ):
             eligible_response = self.client.get("/items/7")
@@ -298,6 +306,7 @@ class AvisFlowTests(unittest.TestCase):
             detail_mocks[1],
             detail_mocks[2],
             detail_mocks[3],
+            detail_mocks[4],
         ):
             response = self.client.post(
                 "/reservations/41/reviews",

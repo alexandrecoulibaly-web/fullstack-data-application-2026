@@ -5,6 +5,24 @@
 {% block content %}
 <h1>Objets disponibles</h1>
 
+{% if authenticated %}
+<p><a href="/favorites">Mes favoris</a></p>
+{% endif %}
+
+{% if erreurs %}
+<ul class="alerte alerte-erreur">
+  {% for erreur in erreurs %}
+  <li>{{ erreur }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if request.query_params.get("favori") == "ajoute" %}
+<p class="alerte alerte-succes">Cette annonce a été ajoutée à vos favoris.</p>
+{% elif request.query_params.get("favori") == "retire" %}
+<p class="alerte alerte-succes">Cette annonce a été retirée de vos favoris.</p>
+{% endif %}
+
 <p>
     <a href="/items/new">Proposer un objet</a>
 </p>
@@ -17,6 +35,7 @@
       <th>Description</th>
       <th>Tarif par jour</th>
       <th>Disponible</th>
+      {% if authenticated %}<th>Favoris</th>{% endif %}
     </tr>
   </thead>
   <tbody>
@@ -26,6 +45,22 @@
       <td>{{ item.description }}</td>
       <td>{{ item.tarif_jour }}</td>
       <td>{{ "Oui" if item.disponible else "Non" }}</td>
+      {% if authenticated %}
+      <td>
+        {% if item.id in favorite_ids %}
+        <p>Dans vos favoris</p>
+        <form method="post" action="/favorites/{{ item.id }}/remove">
+          <input type="hidden" name="return_to" value="/items">
+          <button type="submit">Retirer des favoris</button>
+        </form>
+        {% else %}
+        <form method="post" action="/favorites/{{ item.id }}">
+          <input type="hidden" name="return_to" value="/items">
+          <button type="submit">Ajouter aux favoris</button>
+        </form>
+        {% endif %}
+      </td>
+      {% endif %}
     </tr>
   {% endfor %}
   </tbody>

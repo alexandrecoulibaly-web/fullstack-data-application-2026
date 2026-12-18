@@ -10,6 +10,32 @@ from app.templating import templates
 router = APIRouter()
 
 
+def render_item_list(
+    request: Request,
+    token: str | None,
+    *,
+    erreurs: list[str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    items = api_client.list_items()
+    favorite_ids = (
+        {item["id"] for item in api_client.list_favorites(access_token=token)}
+        if token
+        else set()
+    )
+    return templates.TemplateResponse(
+        request,
+        "items/list.html",
+        {
+            "items": items,
+            "favorite_ids": favorite_ids,
+            "authenticated": token is not None,
+            "erreurs": erreurs or [],
+        },
+        status_code=status_code,
+    )
+
+
 def render_item_detail(
     request: Request,
     item_id: int,
@@ -26,6 +52,8 @@ def render_item_detail(
     reservations = (
         api_client.list_reservations(item_id, access_token=token) if token else []
     )
+    favorites = api_client.list_favorites(access_token=token) if token else []
+    is_favorite = any(favorite["id"] == item_id for favorite in favorites)
     if message is None:
         if request.query_params.get("reservation") == "ok":
             message = "Votre réservation est enregistrée."
@@ -33,6 +61,10 @@ def render_item_detail(
             message = "La réservation est clôturée."
         elif request.query_params.get("avis") == "ok":
             message = "Votre avis est enregistré."
+        elif request.query_params.get("favori") == "ajoute":
+            message = "Cette annonce a été ajoutée à vos favoris."
+        elif request.query_params.get("favori") == "retire":
+            message = "Cette annonce a été retirée de vos favoris."
 
     return templates.TemplateResponse(
         request,
@@ -42,6 +74,7 @@ def render_item_detail(
             "avis": avis,
             "current_user": current_user,
             "reservations": reservations,
+            "is_favorite": is_favorite,
             "erreurs": erreurs or [],
             "saisie": saisie or {},
             "message": message,
@@ -51,9 +84,8 @@ def render_item_detail(
 
 
 @router.get("/items", response_class=HTMLResponse)
-def list_items_page(request: Request) -> HTMLResponse:
-    items = api_client.list_items()
-    return templates.TemplateResponse(request, "items/list.html", {"items": items})
+def list_items_page(request: Request, token: Token) -> HTMLResponse:
+    return render_item_list(request, token)
 
 
 @router.get("/items/new", response_class=HTMLResponse)

@@ -7,6 +7,21 @@
 
 <h1>{{ item.titre }}</h1>
 
+{% if current_user %}
+<p><a href="/favorites">Mes favoris</a></p>
+{% if is_favorite %}
+<form method="post" action="/favorites/{{ item.id }}/remove">
+  <input type="hidden" name="return_to" value="/items/{{ item.id }}">
+  <button type="submit">Retirer des favoris</button>
+</form>
+{% else %}
+<form method="post" action="/favorites/{{ item.id }}">
+  <input type="hidden" name="return_to" value="/items/{{ item.id }}">
+  <button type="submit">Ajouter aux favoris</button>
+</form>
+{% endif %}
+{% endif %}
+
 <h2>Description</h2>
 <p>{{ item.description }}</p>
 
@@ -25,7 +40,7 @@
 <h2>Réservations</h2>
 
 {% if message %}
-<p class="alerte {% if request.query_params.get('reservation') in ['ok', 'terminee'] or request.query_params.get('avis') == 'ok' %}alerte-succes{% else %}alerte-erreur{% endif %}">{{ message }}</p>
+<p class="alerte {% if request.query_params.get('reservation') in ['ok', 'terminee'] or request.query_params.get('avis') == 'ok' or request.query_params.get('favori') in ['ajoute', 'retire'] %}alerte-succes{% else %}alerte-erreur{% endif %}">{{ message }}</p>
 {% endif %}
 
 {% if erreurs %}
