@@ -18,6 +18,15 @@ class ReservationRepository:
         )
         return self.db.scalar(statement)
 
+    def get_for_update(self, reservation_id: int) -> Reservation | None:
+        statement = (
+            select(Reservation)
+            .options(joinedload(Reservation.item))
+            .where(Reservation.id == reservation_id)
+            .with_for_update(of=Reservation)
+        )
+        return self.db.scalar(statement)
+
     def list(
         self,
         *,

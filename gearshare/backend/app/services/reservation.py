@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from app.core.exceptions import AccessDenied, BusinessConflict, ResourceNotFound
 from app.models.reservation import Reservation
 from app.repositories.item import ItemRepository
@@ -56,4 +58,17 @@ class ReservationService:
         if reservation.statut != "active":
             raise BusinessConflict("Cette réservation n'est plus active")
         reservation.statut = "annulee"
+        return reservation
+
+    def complete(self, reservation_id: int, user_id: int) -> Reservation:
+        reservation = self.reservations.get_for_update(reservation_id)
+        if reservation is None:
+            raise ResourceNotFound(f"Réservation {reservation_id} introuvable")
+        if reservation.item.owner_id != user_id:
+            raise AccessDenied("Seul le propriétaire de l'item peut clôturer la réservation")
+        if reservation.statut != "active":
+            raise BusinessConflict("Cette réservation n'est plus active")
+
+        reservation.statut = "terminee"
+        reservation.closed_at = datetime.now(timezone.utc)
         return reservation

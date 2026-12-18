@@ -25,7 +25,7 @@
 <h2>Réservations</h2>
 
 {% if message %}
-<p class="alerte alerte-erreur">{{ message }}</p>
+<p class="alerte {% if request.query_params.get('reservation') in ['ok', 'terminee'] or request.query_params.get('avis') == 'ok' %}alerte-succes{% else %}alerte-erreur{% endif %}">{{ message }}</p>
 {% endif %}
 
 {% if erreurs %}
@@ -52,6 +52,12 @@
   </thead>
   <tbody>
   {% for reservation in reservations %}
+    {% set avis_deja_depose = namespace(value=false) %}
+    {% for avis_depose in avis.avis %}
+      {% if avis_depose.reservation_id == reservation.id %}
+        {% set avis_deja_depose.value = true %}
+      {% endif %}
+    {% endfor %}
     <tr>
       <td>{{ reservation.date_debut }}</td>
       <td>{{ reservation.date_fin }}</td>
@@ -64,6 +70,35 @@
           <button type="submit">Annuler</button>
         </form>
         {% endif %}
+        {% if current_user and item.owner_id == current_user.id and reservation.statut == "active" %}
+        <form method="post" action="/reservations/{{ reservation.id }}/complete">
+          <input type="hidden" name="item_id" value="{{ item.id }}">
+          <button type="submit">Clôturer</button>
+        </form>
+        {% endif %}
+        {% if current_user and reservation.borrower_id == current_user.id and reservation.statut == "terminee" and not avis_deja_depose.value %}
+        <form method="post" action="/reservations/{{ reservation.id }}/reviews">
+          <input type="hidden" name="item_id" value="{{ item.id }}">
+          <label for="note-{{ reservation.id }}">Note</label>
+          <input
+            type="number"
+            id="note-{{ reservation.id }}"
+            name="note"
+            min="1"
+            max="5"
+            step="1"
+            value="{{ saisie.get('note', '') }}"
+            required
+          >
+          <label for="commentaire-{{ reservation.id }}">Commentaire (facultatif)</label>
+          <textarea
+            id="commentaire-{{ reservation.id }}"
+            name="commentaire"
+            maxlength="500"
+          >{{ saisie.get('commentaire', '') }}</textarea>
+          <button type="submit">Déposer mon avis</button>
+        </form>
+        {% endif %}
       </td>
     </tr>
   {% endfor %}
@@ -71,6 +106,28 @@
 </table>
 {% else %}
 <p>Aucune réservation.</p>
+{% endif %}
+
+<h2>Avis</h2>
+<p>{{ avis.avis_count }} avis</p>
+{% if avis.avis_average is not none %}
+<p>Moyenne : {{ avis.avis_average }} / 5</p>
+{% endif %}
+{% if avis.avis %}
+<ul>
+  {% for avis_individuel in avis.avis %}
+  <li>
+    <strong>{{ avis_individuel.display_name }}</strong>
+    — {{ avis_individuel.note }} / 5
+    — {{ avis_individuel.created_at }}
+    {% if avis_individuel.commentaire %}
+    <p>{{ avis_individuel.commentaire }}</p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Aucun avis pour le moment.</p>
 {% endif %}
 
 <h2>Réserver</h2>

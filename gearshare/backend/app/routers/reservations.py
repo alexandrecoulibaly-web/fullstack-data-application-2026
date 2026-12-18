@@ -55,6 +55,15 @@ def get_reservation(
     return service.get(reservation_id)
 
 
+@router.post("/{reservation_id}/complete", response_model=ReservationRead)
+def complete_reservation(
+    service: ReservationServiceDependency,
+    user: CurrentUser,
+    reservation_id: int = Path(ge=1),
+) -> ReservationRead:
+    return service.complete(reservation_id, user_id=user.id)
+
+
 @router.patch("/{reservation_id}", response_model=ReservationRead)
 def update_reservation(
     payload: ReservationUpdate,
