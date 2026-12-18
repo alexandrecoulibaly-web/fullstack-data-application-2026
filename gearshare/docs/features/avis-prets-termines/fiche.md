@@ -1,7 +1,7 @@
 # Fiche feature — Avis sur les prêts terminés
 
-**Statut** : validee  
-**Auteurs** :  
+**Statut** : validee
+**Auteurs** :
 **Date** : 2026-12-16
 
 ## 1. Le problème
@@ -107,7 +107,7 @@ AC-03.3  Given une annonce inexistante
 | Couche | Impact |
 |---|---|
 | Base de données (tables, contraintes, migration) | Ajouter le stockage des avis, lié chacun à une réservation. Garantir l’unicité par réservation et une note entière comprise entre 1 et 5; permettre un commentaire absent. Ajouter une migration réversible. |
-| Modèle métier (règles, où elles sont vérifiées) | Ajouter la clôture explicite d’une réservation active. Vérifier le propriétaire pour la clôture, l’emprunteur et le statut terminé pour l’avis, ainsi que l’absence de doublon. Calculer moyenne et nombre à la lecture. |
+| Modèle métier (règles, où elles sont vérifiées) | Ajouter la clôture explicite d’une réservation active. Vérifier le propriétaire pour la clôture, l’emprunteur et le statut terminé pour l’avis, ainsi que l’absence de doublon. Mettre à jour la moyenne et le nombre persistés dans l’annonce à chaque dépôt d’avis. |
 | API (routes, codes de statut) | Ajouter les opérations de clôture, dépôt et consultation d’avis; inclure les données d’avis et l’agrégat dans la lecture de l’annonce. |
 | Autorisation (qui a le droit de quoi) | Clôture réservée au propriétaire du matériel; dépôt réservé à l’emprunteur de la réservation terminée; lecture des avis individuels selon la visibilité publique de l’annonce. |
 | Frontend (écrans, formulaires) | Ajouter l’action de clôture dans les réservations, le formulaire d’avis pour l’emprunteur et l’affichage de la moyenne, du nombre et des avis individuels sur l’annonce. |
@@ -116,8 +116,8 @@ AC-03.3  Given une annonce inexistante
 ### 6.2. Risques
 
 - **Sécurité** : vérifier les droits à chaque opération à partir de l’identité authentifiée; ne pas se fier à un identifiant d’emprunteur ou de propriétaire fourni par le client.
-- **Données existantes** : la migration doit laisser les réservations existantes inchangées; elles ne sont pas automatiquement considérées comme terminées ni évaluables.
-- **Performance** : l’agrégat est calculé à la lecture; prévoir une lecture groupée/indexée des avis pour ne pas multiplier les requêtes quand plusieurs annonces sont affichées.
+- **Données existantes** : la migration laisse les réservations existantes inchangées. Celles déjà terminées restent évaluables; sans `closed_at`, elles ne sont pas incluses dans les mesures historiques par période.
+- **Performance** : l’agrégat persistant doit être mis à jour dans la même transaction que l’avis. Charger les avis individuels de façon groupée pour ne pas multiplier les requêtes.
 
 ### 6.3. Taille estimée
 

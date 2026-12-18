@@ -1,6 +1,6 @@
 # Plan d'implémentation — Avis sur les prêts terminés
 
-**Fiche** : [fiche.md](../avis-prets-termines/fiche.md)  
+**Fiche** : [fiche.md](../avis-prets-termines/fiche.md)
 **Statut** : validé
 
 ## 1. Rappel du périmètre
