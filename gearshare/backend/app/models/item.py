@@ -48,3 +48,6 @@ class Item(Base):
     reservations: Mapped[list["Reservation"]] = relationship(
         back_populates="item", cascade="all, delete-orphan"
     )
+    favorites: Mapped[list["Favorite"]] = relationship(
+        back_populates="item", cascade="all, delete-orphan"
+    )
