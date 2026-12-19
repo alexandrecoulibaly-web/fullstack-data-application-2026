@@ -48,7 +48,6 @@ def render_item_detail(
 ) -> Response:
     item = api_client.get_item(item_id)
     avis = api_client.get_item_reviews(item_id)
-    current_user = api_client.get_me(access_token=token) if token else None
     reservations = (
         api_client.list_reservations(item_id, access_token=token) if token else []
     )
@@ -59,6 +58,10 @@ def render_item_detail(
             message = "Votre réservation est enregistrée."
         elif request.query_params.get("reservation") == "terminee":
             message = "La réservation est clôturée."
+        elif request.query_params.get("reservation") == "acceptee":
+            message = "La réservation est confirmée."
+        elif request.query_params.get("reservation") == "refusee":
+            message = "La demande de réservation a été refusée."
         elif request.query_params.get("avis") == "ok":
             message = "Votre avis est enregistré."
         elif request.query_params.get("favori") == "ajoute":
@@ -72,7 +75,6 @@ def render_item_detail(
         {
             "item": item,
             "avis": avis,
-            "current_user": current_user,
             "reservations": reservations,
             "is_favorite": is_favorite,
             "erreurs": erreurs or [],

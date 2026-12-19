@@ -12,15 +12,24 @@
     <nav>
       <a href="/" class="logo">GearShare</a>
       <a href="/items">Objets</a>
-      {% if request.cookies.get("access_token") %}
-      <form method="post" action="/deconnexion">
-        <button type="submit">Se déconnecter</button>
-      </form>
+      {% if current_user %}
+      <div class="nav-account">
+        <span class="profile-avatar" aria-hidden="true">
+          {{ current_user.display_name|default('')|profile_initial }}
+        </span>
+        <span class="profile-name">{{ current_user.display_name|default('') }}</span>
+        <form method="post" action="/deconnexion">
+          <button type="submit">Se déconnecter</button>
+        </form>
+      </div>
       {% else %}
       <a href="/connexion">Se connecter</a>
       <a href="/inscription">Créer un compte</a>
       {% endif %}
     </nav>
+    {% if profile_error %}
+    <p class="profile-error" role="status">{{ profile_error }}</p>
+    {% endif %}
   </header>
   <main>
     {% block content %}{% endblock %}
