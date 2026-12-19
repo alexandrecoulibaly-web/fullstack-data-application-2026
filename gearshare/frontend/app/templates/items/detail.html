@@ -77,9 +77,6 @@
       <td>
         {% if reservation.borrower %}
         <span class="profile-identity">
-          <span class="profile-avatar" aria-hidden="true">
-            {{ reservation.borrower.display_name|profile_initial }}
-          </span>
           <span>{{ reservation.borrower.display_name }}</span>
         </span>
         {% endif %}
