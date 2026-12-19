@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Mes favoris - GearShare{% endblock %}
+
+{% block content %}
+<h1>Mes favoris</h1>
+
+{% if erreurs %}
+<ul class="alerte alerte-erreur">
+  {% for erreur in erreurs %}
+  <li>{{ erreur }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if request.query_params.get("favori") == "ajoute" %}
+<p class="alerte alerte-succes">Cette annonce a été ajoutée à vos favoris.</p>
+{% elif request.query_params.get("favori") == "retire" %}
+<p class="alerte alerte-succes">Cette annonce a été retirée de vos favoris.</p>
+{% endif %}
+
+{% if favorites %}
+<ul>
+  {% for item in favorites %}
+  <li>
+    <h2><a href="/items/{{ item.id }}">{{ item.titre }}</a></h2>
+    <p>{{ item.description }}</p>
+    <p>{{ item.tarif_jour }} € / jour</p>
+    <p>{% if item.disponible %}Disponible{% else %}Indisponible{% endif %}</p>
+    <form method="post" action="/favorites/{{ item.id }}/remove">
+      <input type="hidden" name="return_to" value="/favorites">
+      <button type="submit">Retirer des favoris</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Vous n'avez encore aucun favori.</p>
+{% endif %}
+
+<p><a href="/items">← Retour aux annonces</a></p>
+{% endblock %}

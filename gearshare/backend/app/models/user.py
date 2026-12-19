@@ -21,3 +21,6 @@ class User(Base):
         back_populates="owner", cascade="all, delete-orphan"
     )
     reservations: Mapped[list["Reservation"]] = relationship(back_populates="borrower")
+    favorites: Mapped[list["Favorite"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
