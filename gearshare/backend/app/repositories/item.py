@@ -16,6 +16,16 @@ class ItemRepository:
         )
         return self.db.scalar(statement)
 
+    def get_for_update(self, item_id: int) -> Item | None:
+        statement = (
+            select(Item)
+            .options(joinedload(Item.owner))
+            .where(Item.id == item_id)
+            .execution_options(populate_existing=True)
+            .with_for_update(of=Item)
+        )
+        return self.db.scalar(statement)
+
     def list(
         self,
         *,

@@ -30,7 +30,11 @@ class ReservationService:
             raise BusinessConflict("Le créneau demandé est déjà réservé")
 
         return self.reservations.add(
-            Reservation(**payload.model_dump(), borrower_id=borrower_id)
+            Reservation(
+                **payload.model_dump(),
+                borrower_id=borrower_id,
+                statut="en_attente",
+            )
         )
 
     def list(
@@ -58,6 +62,44 @@ class ReservationService:
         if reservation.statut != "active":
             raise BusinessConflict("Cette réservation n'est plus active")
         reservation.statut = "annulee"
+        return reservation
+
+    def accept(self, reservation_id: int, user_id: int) -> Reservation:
+        reservation = self.reservations.get(reservation_id)
+        if reservation is None:
+            raise ResourceNotFound(f"Réservation {reservation_id} introuvable")
+
+        item = self.items.get_for_update(reservation.item_id)
+        if item is None:
+            raise ResourceNotFound(f"Item {reservation.item_id} introuvable")
+        if item.owner_id != user_id:
+            raise AccessDenied("Seul le propriétaire de l'item peut accepter la réservation")
+
+        reservation = self.reservations.get_for_update(reservation_id)
+        if reservation is None:
+            raise ResourceNotFound(f"Réservation {reservation_id} introuvable")
+        if reservation.statut != "en_attente":
+            raise BusinessConflict("Cette demande n'est plus en attente")
+        if self.reservations.has_active_overlap(
+            item_id=reservation.item_id,
+            date_debut=reservation.date_debut,
+            date_fin=reservation.date_fin,
+        ):
+            raise BusinessConflict("Le créneau demandé est déjà réservé")
+
+        reservation.statut = "active"
+        return reservation
+
+    def reject(self, reservation_id: int, user_id: int) -> Reservation:
+        reservation = self.reservations.get_for_update(reservation_id)
+        if reservation is None:
+            raise ResourceNotFound(f"Réservation {reservation_id} introuvable")
+        if reservation.item.owner_id != user_id:
+            raise AccessDenied("Seul le propriétaire de l'item peut refuser la réservation")
+        if reservation.statut != "en_attente":
+            raise BusinessConflict("Cette demande n'est plus en attente")
+
+        reservation.statut = "refusee"
         return reservation
 
     def complete(self, reservation_id: int, user_id: int) -> Reservation:

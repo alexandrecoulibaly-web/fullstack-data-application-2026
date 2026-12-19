@@ -23,6 +23,7 @@ class ReservationRepository:
             select(Reservation)
             .options(joinedload(Reservation.item))
             .where(Reservation.id == reservation_id)
+            .execution_options(populate_existing=True)
             .with_for_update(of=Reservation)
         )
         return self.db.scalar(statement)
