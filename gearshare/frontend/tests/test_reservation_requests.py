@@ -283,6 +283,10 @@ class ReservationRequestsFlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         for label in ("En attente", "Confirmée", "Refusée", "Annulée", "Terminée"):
             self.assertIn(f"<td>{label}</td>", response.text)
+        self.assertRegex(
+            response.text,
+            r'<span class="profile-identity">\s*<span class="profile-avatar" aria-hidden="true">\s*B\s*</span>',
+        )
         self.assertNotIn('action="/reservations/41/accept"', response.text)
         self.assertNotIn('action="/reservations/41/reject"', response.text)
         self.assertNotIn("<td>en_attente</td>", response.text)

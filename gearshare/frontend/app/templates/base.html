@@ -15,7 +15,7 @@
       {% if current_user %}
       <div class="nav-account">
         <span class="profile-avatar" aria-hidden="true">
-          Utilisateur: 
+          {{ current_user.display_name|default('')|profile_initial }}
         </span>
         <span class="profile-name">{{ current_user.display_name|default('') }}</span>
         <form method="post" action="/deconnexion">
