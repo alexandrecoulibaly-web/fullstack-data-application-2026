@@ -11,7 +11,7 @@ class Reservation(Base):
     __table_args__ = (
         CheckConstraint("date_fin > date_debut", name="dates_coherentes"),
         CheckConstraint(
-            "statut IN ('active', 'annulee', 'terminee')",
+            "statut IN ('en_attente', 'active', 'refusee', 'annulee', 'terminee')",
             name="statut_valide",
         ),
     )
@@ -26,7 +26,7 @@ class Reservation(Base):
     date_debut: Mapped[date] = mapped_column(Date, nullable=False)
     date_fin: Mapped[date] = mapped_column(Date, nullable=False)
     statut: Mapped[str] = mapped_column(
-        String(20), nullable=False, server_default="active"
+        String(20), nullable=False, default="en_attente", server_default="en_attente"
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -40,6 +40,62 @@ def create_reservation_page(
     return RedirectResponse(f"/items/{item_id}?reservation=ok", status_code=303)
 
 
+@router.post("/reservations/{reservation_id}/accept")
+def accept_reservation_page(
+    request: Request,
+    reservation_id: int,
+    token: Token,
+    item_id: Annotated[int, Form()],
+) -> Response:
+    try:
+        reservation = api_client.accept_reservation(
+            reservation_id,
+            access_token=token,
+        )
+    except ApiError as exc:
+        if exc.status_code not in (403, 404, 409, 422):
+            raise
+        return render_item_detail(
+            request,
+            item_id,
+            token,
+            erreurs=exc.messages(),
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(
+        f"/items/{reservation['item_id']}?reservation=acceptee",
+        status_code=303,
+    )
+
+
+@router.post("/reservations/{reservation_id}/reject")
+def reject_reservation_page(
+    request: Request,
+    reservation_id: int,
+    token: Token,
+    item_id: Annotated[int, Form()],
+) -> Response:
+    try:
+        reservation = api_client.reject_reservation(
+            reservation_id,
+            access_token=token,
+        )
+    except ApiError as exc:
+        if exc.status_code not in (403, 404, 409, 422):
+            raise
+        return render_item_detail(
+            request,
+            item_id,
+            token,
+            erreurs=exc.messages(),
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(
+        f"/items/{reservation['item_id']}?reservation=refusee",
+        status_code=303,
+    )
+
+
 @router.post("/reservations/{reservation_id}")
 def cancel_reservation_page(
     request: Request,

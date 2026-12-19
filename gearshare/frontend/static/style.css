@@ -20,14 +20,58 @@ main {
 
 nav {
   display: flex;       /* aligne les liens sur une ligne */
+  align-items: center;
+  flex-wrap: wrap;
   gap: 1.5rem;
   padding: 1rem;
   background: var(--couleur-principale);
 }
 
+nav .nav-account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+nav .nav-account form {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
 nav a {
   color: white;
   text-decoration: none;
+}
+
+.profile-avatar {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+.profile-name {
+  color: white;
+}
+
+.profile-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-error {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 table {
