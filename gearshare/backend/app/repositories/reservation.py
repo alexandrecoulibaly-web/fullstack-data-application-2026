@@ -1,8 +1,9 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.item import Item
 from app.models.reservation import Reservation
 
 
@@ -13,7 +14,10 @@ class ReservationRepository:
     def get(self, reservation_id: int) -> Reservation | None:
         statement = (
             select(Reservation)
-            .options(joinedload(Reservation.item))
+            .options(
+                joinedload(Reservation.item),
+                joinedload(Reservation.borrower),
+            )
             .where(Reservation.id == reservation_id)
         )
         return self.db.scalar(statement)
@@ -21,7 +25,10 @@ class ReservationRepository:
     def get_for_update(self, reservation_id: int) -> Reservation | None:
         statement = (
             select(Reservation)
-            .options(joinedload(Reservation.item))
+            .options(
+                joinedload(Reservation.item),
+                joinedload(Reservation.borrower),
+            )
             .where(Reservation.id == reservation_id)
             .execution_options(populate_existing=True)
             .with_for_update(of=Reservation)
@@ -31,11 +38,25 @@ class ReservationRepository:
     def list(
         self,
         *,
+        user_id: int,
         item_id: int | None = None,
         skip: int = 0,
         limit: int = 20,
     ) -> list[Reservation]:
-        statement = select(Reservation).options(joinedload(Reservation.item))
+        statement = (
+            select(Reservation)
+            .join(Reservation.item)
+            .options(
+                joinedload(Reservation.item),
+                joinedload(Reservation.borrower),
+            )
+            .where(
+                or_(
+                    Reservation.borrower_id == user_id,
+                    Item.owner_id == user_id,
+                )
+            )
+        )
         if item_id is not None:
             statement = statement.where(Reservation.item_id == item_id)
         statement = statement.order_by(Reservation.id).offset(skip).limit(limit)

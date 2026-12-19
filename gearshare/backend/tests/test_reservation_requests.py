@@ -1,6 +1,7 @@
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from threading import Barrier, Lock
 from types import SimpleNamespace
@@ -9,14 +10,18 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy.exc import IntegrityError
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.core.exceptions import AccessDenied, BusinessConflict, ResourceNotFound
 from app.main import app
+from app.models import Base
 from app.models.item import Item
+from app.models.reservation import Reservation
 from app.models.user import User
+from app.repositories.reservation import ReservationRepository
 from app.routers.reservations import get_reservation_service
 from app.schemas.reservation import ReservationCreate
 from app.services.reservation import ReservationService
@@ -35,11 +40,12 @@ SPEC.loader.exec_module(MIGRATION)
 
 
 class FakeReservationRepository:
-    def __init__(self, reservations=None, active_overlap=False):
+    def __init__(self, reservations=None, active_overlap=False, borrower=None):
         self.reservations = {
             reservation.id: reservation for reservation in reservations or []
         }
         self.active_overlap = active_overlap
+        self.borrower = borrower
         self.added = []
         self.calls = []
 
@@ -58,6 +64,18 @@ class FakeReservationRepository:
             for reservation in self.reservations.values()
         )
 
+    def list(self, *, user_id, item_id=None, skip=0, limit=20):
+        visible = [
+            reservation
+            for reservation in self.reservations.values()
+            if (
+                reservation.borrower_id == user_id
+                or reservation.item.owner_id == user_id
+            )
+            and (item_id is None or reservation.item_id == item_id)
+        ]
+        return visible[skip : skip + limit]
+
     def add(self, reservation):
         reservation.id = len(self.added) + 9
         reservation.item = Item(
@@ -66,6 +84,12 @@ class FakeReservationRepository:
             titre="Item",
             tarif_jour=1,
             disponible=True,
+        )
+        reservation.borrower = self.borrower or User(
+            id=reservation.borrower_id,
+            email="borrower@example.com",
+            password_hash="private",
+            display_name="Borrower",
         )
         self.added.append(reservation)
         return reservation
@@ -109,7 +133,12 @@ class LockedFakeItemRepository(FakeItemRepository):
 
 
 def _item(owner_id=1):
-    return SimpleNamespace(id=7, owner_id=owner_id, disponible=True)
+    return SimpleNamespace(
+        id=7,
+        owner_id=owner_id,
+        titre="Item",
+        disponible=True,
+    )
 
 
 def _reservation(*, reservation_id=9, status="en_attente", item=None):
@@ -121,6 +150,12 @@ def _reservation(*, reservation_id=9, status="en_attente", item=None):
         date_fin=date(2026, 12, 22),
         statut=status,
         item=item or _item(),
+        borrower=SimpleNamespace(
+            id=2,
+            email="borrower@example.com",
+            password_hash="private",
+            display_name="Borrower",
+        ),
     )
 
 
@@ -207,15 +242,101 @@ def test_reservation_migration_adds_states_and_downgrade_preserves_rows():
         engine.dispose()
 
 
+def test_reservation_repository_filters_lists_to_owner_and_borrower():
+    engine = sa.create_engine("sqlite://")
+    try:
+        Base.metadata.create_all(engine)
+        with Session(engine) as db:
+            db.add_all(
+                [
+                    User(
+                        id=user_id,
+                        email=f"user{user_id}@example.com",
+                        password_hash="unused",
+                        display_name=f"User {user_id}",
+                    )
+                    for user_id in (1, 2, 3, 4, 5)
+                ]
+            )
+            db.add_all(
+                [
+                    Item(
+                        id=7,
+                        owner_id=1,
+                        titre="Item owner 1",
+                        tarif_jour=Decimal("10.00"),
+                        disponible=True,
+                    ),
+                    Item(
+                        id=8,
+                        owner_id=4,
+                        titre="Item owner 4",
+                        tarif_jour=Decimal("10.00"),
+                        disponible=True,
+                    ),
+                ]
+            )
+            db.add_all(
+                [
+                    Reservation(
+                        id=10,
+                        item_id=7,
+                        borrower_id=2,
+                        date_debut=date(2026, 12, 20),
+                        date_fin=date(2026, 12, 22),
+                        statut="en_attente",
+                    ),
+                    Reservation(
+                        id=11,
+                        item_id=7,
+                        borrower_id=3,
+                        date_debut=date(2026, 12, 20),
+                        date_fin=date(2026, 12, 22),
+                        statut="en_attente",
+                    ),
+                    Reservation(
+                        id=12,
+                        item_id=8,
+                        borrower_id=2,
+                        date_debut=date(2026, 12, 20),
+                        date_fin=date(2026, 12, 22),
+                        statut="en_attente",
+                    ),
+                    Reservation(
+                        id=13,
+                        item_id=8,
+                        borrower_id=5,
+                        date_debut=date(2026, 12, 20),
+                        date_fin=date(2026, 12, 22),
+                        statut="en_attente",
+                    ),
+                ]
+            )
+            db.flush()
+            repository = ReservationRepository(db)
+
+            assert [
+                reservation.id
+                for reservation in repository.list(user_id=1, item_id=7)
+            ] == [10, 11]
+            assert [
+                reservation.id for reservation in repository.list(user_id=2)
+            ] == [10, 12]
+            assert repository.list(user_id=3, item_id=8) == []
+            assert repository.get(10).borrower.display_name == "User 2"
+    finally:
+        engine.dispose()
+
+
 def test_ac_01_1_creates_pending_reservation_for_authenticated_borrower():
-    repository = FakeReservationRepository()
-    service = ReservationService(repository, FakeItemRepository(_item()))
     borrower = User(
         id=42,
         email="borrower@example.com",
         password_hash="unused",
         display_name="Borrower",
     )
+    repository = FakeReservationRepository(borrower=borrower)
+    service = ReservationService(repository, FakeItemRepository(_item()))
     client, previous_overrides = _client(service, borrower)
     try:
         response = client.post(
@@ -398,3 +519,209 @@ def test_ac_02_3_concurrent_overlapping_acceptances_confirm_at_most_one():
     assert results.count("active") == 1
     assert results.count("conflict") == 1
     assert sum(reservation.statut == "active" for reservation in reservations) == 1
+
+
+def test_ac_02_1_owner_accepts_pending_reservation_via_api():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository(_item())
+    )
+    client, previous_overrides = _client(service, _owner())
+    try:
+        response = client.post("/reservations/9/accept")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json()["statut"] == "active"
+    assert reservation.statut == "active"
+
+
+def test_ac_02_4_owner_rejects_pending_reservation_via_api():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository(_item())
+    )
+    client, previous_overrides = _client(service, _owner())
+    try:
+        response = client.post("/reservations/9/reject")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json()["statut"] == "refusee"
+    assert reservation.statut == "refusee"
+
+
+def test_ac_02_5_non_owner_and_anonymous_decisions_are_rejected():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository(_item())
+    )
+    non_owner = User(
+        id=3,
+        email="other@example.com",
+        password_hash="unused",
+        display_name="Other",
+    )
+    client, previous_overrides = _client(service, non_owner)
+    try:
+        non_owner_accept = client.post("/reservations/9/accept")
+        non_owner_reject = client.post("/reservations/9/reject")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    client, previous_overrides = _client(service)
+    try:
+        anonymous_accept = client.post("/reservations/9/accept")
+        anonymous_reject = client.post("/reservations/9/reject")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert non_owner_accept.status_code == 403
+    assert non_owner_reject.status_code == 403
+    assert anonymous_accept.status_code == 401
+    assert anonymous_reject.status_code == 401
+    assert reservation.statut == "en_attente"
+
+
+@pytest.mark.parametrize(
+    ("path", "reservation", "expected_status"),
+    [
+        ("/reservations/9/accept", None, 404),
+        ("/reservations/9/reject", None, 404),
+        ("/reservations/9/accept", _reservation(status="active"), 409),
+        ("/reservations/9/reject", _reservation(status="refusee"), 409),
+    ],
+)
+def test_ac_02_6_missing_and_non_pending_decisions_return_explicit_errors(
+    path, reservation, expected_status
+):
+    service = ReservationService(
+        FakeReservationRepository([reservation] if reservation else []),
+        FakeItemRepository(_item()),
+    )
+    client, previous_overrides = _client(service, _owner())
+    try:
+        response = client.post(path)
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == expected_status
+
+
+def test_ac_03_2_owner_and_borrower_can_read_reservation_identity():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository(_item())
+    )
+    borrower = User(
+        id=2,
+        email="borrower@example.com",
+        password_hash="unused",
+        display_name="Borrower",
+    )
+
+    for user in (_owner(), borrower):
+        client, previous_overrides = _client(service, user)
+        try:
+            response = client.get("/reservations/9")
+        finally:
+            _restore_overrides(previous_overrides)
+
+        assert response.status_code == 200
+        assert response.json()["borrower"] == {"display_name": "Borrower"}
+
+
+def test_ac_03_3_unrelated_user_cannot_read_reservation_or_borrower_identity():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository(_item())
+    )
+    unrelated = User(
+        id=3,
+        email="other@example.com",
+        password_hash="unused",
+        display_name="Other",
+    )
+    client, previous_overrides = _client(service, unrelated)
+    try:
+        response = client.get("/reservations/9")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 403
+    assert "Borrower" not in response.text
+    assert "borrower@example.com" not in response.text
+
+
+def test_reservation_response_never_exposes_borrower_email():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository(_item())
+    )
+    client, previous_overrides = _client(service, _owner())
+    try:
+        response = client.get("/reservations/9")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json()["borrower"] == {"display_name": "Borrower"}
+    assert "email" not in response.json()["borrower"]
+    assert "borrower@example.com" not in response.text
+
+
+def test_reservation_list_is_limited_to_owner_and_borrower():
+    reservations = [
+        _reservation(reservation_id=9, item=_item(owner_id=1)),
+        _reservation(
+            reservation_id=10,
+            item=_item(owner_id=1),
+        ),
+        _reservation(
+            reservation_id=11,
+            item=_item(owner_id=4),
+        ),
+    ]
+    reservations[1].borrower_id = 3
+    reservations[2].borrower_id = 5
+    service = ReservationService(
+        FakeReservationRepository(reservations), FakeItemRepository()
+    )
+
+    for user, expected_ids in ((_owner(), {9, 10}), (User(
+        id=2,
+        email="borrower@example.com",
+        password_hash="unused",
+        display_name="Borrower",
+    ), {9})):
+        client, previous_overrides = _client(service, user)
+        try:
+            response = client.get("/reservations?item_id=7")
+        finally:
+            _restore_overrides(previous_overrides)
+
+        assert response.status_code == 200
+        assert {reservation["id"] for reservation in response.json()} == expected_ids
+
+
+def test_unrelated_user_gets_empty_reservation_list():
+    reservation = _reservation()
+    service = ReservationService(
+        FakeReservationRepository([reservation]), FakeItemRepository()
+    )
+    unrelated = User(
+        id=3,
+        email="other@example.com",
+        password_hash="unused",
+        display_name="Other",
+    )
+    client, previous_overrides = _client(service, unrelated)
+    try:
+        response = client.get("/reservations?item_id=7")
+    finally:
+        _restore_overrides(previous_overrides)
+
+    assert response.status_code == 200
+    assert response.json() == []

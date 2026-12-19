@@ -40,20 +40,31 @@ class ReservationService:
     def list(
         self,
         *,
+        user_id: int,
         item_id: int | None = None,
         skip: int = 0,
         limit: int = 20,
     ) -> list[Reservation]:
-        return self.reservations.list(item_id=item_id, skip=skip, limit=limit)
+        return self.reservations.list(
+            user_id=user_id,
+            item_id=item_id,
+            skip=skip,
+            limit=limit,
+        )
 
-    def get(self, reservation_id: int) -> Reservation:
+    def get(self, reservation_id: int, user_id: int) -> Reservation:
         reservation = self.reservations.get(reservation_id)
         if reservation is None:
             raise ResourceNotFound(f"Réservation {reservation_id} introuvable")
+        if (
+            reservation.borrower_id != user_id
+            and reservation.item.owner_id != user_id
+        ):
+            raise AccessDenied("Vous ne pouvez pas consulter cette réservation")
         return reservation
 
     def cancel(self, reservation_id: int, user_id: int) -> Reservation:
-        reservation = self.get(reservation_id)
+        reservation = self.get(reservation_id, user_id=user_id)
         if (
             reservation.borrower_id != user_id
             and reservation.item.owner_id != user_id

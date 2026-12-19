@@ -27,6 +27,12 @@ class ItemSummary(BaseModel):
     titre: str
 
 
+class BorrowerSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    display_name: str
+
+
 class ReservationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -37,3 +43,4 @@ class ReservationRead(BaseModel):
     date_fin: date
     statut: str
     item: ItemSummary
+    borrower: BorrowerSummary | None = None
