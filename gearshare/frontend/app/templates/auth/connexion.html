@@ -5,6 +5,10 @@
 {% block content %}
 <h1>Se connecter</h1>
 
+{% if auth_required %}
+<p class="alerte alerte-erreur">Connectez-vous d'abord avant toute action sur Gearshare.</p>
+{% endif %}
+
 {% if inscription %}
 <p class="alerte alerte-succes">Votre compte est créé. Vous pouvez vous connecter.</p>
 {% endif %}

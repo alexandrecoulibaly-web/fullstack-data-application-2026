@@ -29,10 +29,13 @@ def api_error_page(request: Request, exc: ApiError) -> Response:
     if exc.status_code == 401:
         destination = request.url.path if request.method == "GET" else None
         response_url = "/connexion"
+        query: dict[str, str] = {}
+        if COOKIE_JETON not in request.cookies:
+            query["auth_required"] = "true"
         if destination:
-            response_url += "?" + urlencode(
-                {"suivant": safe_local_path(destination)}
-            )
+            query["suivant"] = safe_local_path(destination)
+        if query:
+            response_url += "?" + urlencode(query)
         response = RedirectResponse(response_url, status_code=303)
         response.delete_cookie(
             COOKIE_JETON,

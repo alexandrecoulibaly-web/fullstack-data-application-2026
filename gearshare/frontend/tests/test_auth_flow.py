@@ -197,7 +197,10 @@ class AuthFlowTests(unittest.TestCase):
             "tarif_jour": "8.50",
             "disponible": True,
         }
-        with patch("app.routers.items.api_client.get_item", return_value=item):
+        with (
+            patch("app.routers.items.api_client.get_item", return_value=item),
+            patch("app.routers.items.api_client.get_item_reviews", return_value=[]),
+        ):
             response = self.client.get("/items/7")
 
         self.assertEqual(response.status_code, 200)
@@ -215,6 +218,15 @@ class AuthFlowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 303)
         self.assertTrue(response.headers["location"].startswith("/connexion"))
+        self.assertEqual(
+            parse_qs(urlsplit(response.headers["location"]).query),
+            {"auth_required": ["true"]},
+        )
+        login_page = self.client.get(response.headers["location"])
+        self.assertIn(
+            "Connectez-vous d'abord avant toute action sur Gearshare.",
+            login_page.text,
+        )
 
     def test_logout_is_post_only_and_deletes_cookie(self) -> None:
         self.assertEqual(self.client.get("/deconnexion").status_code, 405)

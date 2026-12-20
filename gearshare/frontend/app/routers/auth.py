@@ -16,6 +16,7 @@ def login_page(
     request: Request,
     suivant: str | None = None,
     inscription: bool = False,
+    auth_required: bool = False,
 ) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
@@ -23,6 +24,7 @@ def login_page(
         {
             "suivant": safe_local_path(suivant),
             "inscription": inscription,
+            "auth_required": auth_required,
             "erreurs": [],
             "saisie": {},
         },
