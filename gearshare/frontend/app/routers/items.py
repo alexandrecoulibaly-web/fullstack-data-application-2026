@@ -55,11 +55,14 @@ def render_item_detail(
     is_favorite = any(favorite["id"] == item_id for favorite in favorites)
     if message is None:
         if request.query_params.get("reservation") == "ok":
-            message = "Votre réservation est enregistrée."
+            message = (
+                f"La réservation est effectué. Attendez que "
+                f"{item['owner']['display_name']} valide la réservation."
+            )
         elif request.query_params.get("reservation") == "terminee":
             message = "La réservation est clôturée."
         elif request.query_params.get("reservation") == "acceptee":
-            message = "La réservation est confirmée."
+            message = "La réservation a été acceptée."
         elif request.query_params.get("reservation") == "refusee":
             message = "La demande de réservation a été refusée."
         elif request.query_params.get("avis") == "ok":

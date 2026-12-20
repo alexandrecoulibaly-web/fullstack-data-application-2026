@@ -271,7 +271,7 @@ class ReservationRequestsFlowTests(unittest.TestCase):
         ):
             rejected_page = self.client.get(rejected_response.headers["location"])
 
-        self.assertIn("La réservation est confirmée.", accepted_page.text)
+        self.assertIn("La réservation a été acceptée.", accepted_page.text)
         self.assertIn("La demande de réservation a été refusée.", rejected_page.text)
 
     def test_borrower_sees_pending_and_decided_status_without_owner_actions(self):
@@ -301,6 +301,22 @@ class ReservationRequestsFlowTests(unittest.TestCase):
         self.assertNotIn('action="/reservations/41/reject"', response.text)
         self.assertNotIn("<td>en_attente</td>", response.text)
         self.assertNotIn("<td>active</td>", response.text)
+
+    def test_borrower_sees_lender_wait_message_after_pending_request(self):
+        self._authenticate()
+        mocks = self._detail_mocks(
+            current_user={"id": 2, "display_name": "Bob"},
+            reservations=[_reservation(41, "en_attente")],
+        )
+        with mocks[0], mocks[1], mocks[2], mocks[3], mocks[4]:
+            response = self.client.get("/items/7?reservation=ok")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "La réservation est effectué. Attendez que Alice valide la réservation.",
+            response.text,
+        )
+        self.assertNotIn("La réservation est confirmée.", response.text)
 
     def test_unrelated_user_does_not_see_reservation_identity(self):
         self._authenticate()
