@@ -10,6 +10,18 @@
 - `gearshare/backend/app/schemas/` : validation Pydantic.
 - `gearshare/frontend/app/` : routes, templates et client API.
 - `gearshare/backend/tests/` : tests pytest backend.
+- `gearshare/docs/` : documentation projet, analyses techniques, fiches et plans d'implémentation.
+  - `gearshare/docs/cas-tests-chevauchement.md` : cas de test pour les chevauchements.
+  - `gearshare/docs/choix-migrations.md` : décisions sur les migrations de base de données.
+  - `gearshare/docs/review-couches.md` : revue de l'organisation des couches.
+  - `gearshare/docs/review-migrations.md` : revue des migrations.
+  - `gearshare/docs/security.md` : exigences et analyse de sécurité.
+  - `gearshare/docs/features/accref/` : fiche et plan de la fonctionnalité d'accès refusé.
+  - `gearshare/docs/features/avis/` : plan de la fonctionnalité des avis.
+  - `gearshare/docs/features/avis-prets-termines/` : fiche de la fonctionnalité des avis sur les prêts terminés.
+  - `gearshare/docs/features/favoris/` : fiche et plan de la fonctionnalité des favoris.
+  - `gearshare/docs/templates/` : modèles de fiche fonctionnelle et de plan d'implémentation.
+- `gearshare/processus-agentic/PROMPTS.md` : specs et traces de prompts.
 
 ## Commandes
 Depuis `gearshare/` :
