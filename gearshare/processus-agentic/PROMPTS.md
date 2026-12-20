@@ -76,6 +76,16 @@ contrat et le rendu, pas l'échange réel avec PostgreSQL et le backend démarr�
 
 L'agent IA s'est montré très performant pour respecter les règles définies dans le plan initial, avec un taux de réussite d'environ 99 %. Quelques écarts ont toutefois nécessité une intervention manuelle de ma part :
 
-- Périmètre des tests (backend / frontend) : les tests sont requis des deux côtés, mais la vérification grep -rn "test_ac_" backend/tests ne couvre que le backend. J'ai donc dû ajuster/compléter ce point.
+==> Périmètre des tests (backend / frontend) : les tests sont requis des deux côtés, mais la vérification grep -rn "test_ac_" backend/tests ne couvre que le backend. J'ai donc dû ajuster/compléter ce point.
 
-- Fichier hors plan : un fichier supplémentaire n'était pas prévu dans le plan initial et a dû être modifié pour résoudre un problème rencontré en cours d'exécution.
+Côté backend : 
+
+- `grep -rn "test_ac_" backend/tests` retrouve un test pour chaque ligne du tableau de traçabilité du backend.
+- `docker compose run --rm backend pytest` passe intégralement pour le backend.
+
+Côté frontend : 
+
+- `grep -rn "test_ac_" frontend/tests` retrouve un test pour chaque ligne du tableau de traçabilité du frontend.
+- `docker compose run --rm -v .\frontend\tests:/code/tests frontend python -m unittest discover -s tests -v` passe intégralement pour le frontend.
+
+==> Fichier hors plan : un fichier supplémentaire n'était pas prévu dans le plan initial et a dû être modifié pour résoudre un problème rencontré en cours d'exécution.
