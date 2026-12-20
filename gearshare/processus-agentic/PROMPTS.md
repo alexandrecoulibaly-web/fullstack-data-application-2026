@@ -1,8 +1,7 @@
 # Dossier de review et traces de prompts — GearShare
 
 Ce document rassemble les preuves de la démarche de développement avec un agent : cadrage,
-instructions, prompts, itérations, revues, vérifications et recul critique. Il complète les
-spécifications et plans des fonctionnalités ; il ne remplace ni les diffs Git ni les revues de PR.
+instructions, prompts, itérations, revues, vérifications et recul critique. 
 
 ## 1. Index des preuves du projet
 
@@ -34,10 +33,6 @@ spécifications et plans des fonctionnalités ; il ne remplace ni les diffs Git 
 
 ## 3. Extraits de prompts déjà conservés
 
-Les éléments ci-dessous proviennent de l'ancienne version de ce document. Ils sont incomplets :
-aucune date, réponse de l'agent, itération, résultat de test ou référence de commit n'y était
-associé. Ils ne constituent donc pas, à eux seuls, une trace complète.
-
 ### Feature avis sur les prêts terminés
 
 Extrait conservé : « Élabore la fiche de la fonctionnalité des avis sur les prêts terminés. »
@@ -46,16 +41,10 @@ quel prompt exact ont été utilisés.
 
 ### Feature demandes de réservation et profil
 
-L'ancienne note contient le prompt de création de fiche et de plan pour la deuxième feature,
-ainsi que des consignes d'implémentation par étape. Reporter les prompts complets depuis
-l'historique de conversation ou des sessions de l'agent, puis associer chacun à son commit/PR et
-aux corrections de review. La note d'origine s'interrompt au milieu d'une liste de problèmes :
-ne pas présenter cette liste tronquée comme une trace terminée.
-
 
 | Fonctionnalité | Fiche / plan | Prompts et itérations récupérés ? |
 |---|---|---|
-| Avis sur les prêts terminés | [Fiche](../docs/features/avis-prets-termines/fiche.md) / [plan](../docs/features/avis/plan.md) | Effectue seulement l'étape x du plan. Citez explicitement le plan et indiquez que les modifications doivent rester limitées aux fichiers de cette étape : modifie le code ; ajoute les tests ; lance les tests jusqu’à obtenir un résultat vert. Relis le diff pour que : aucun fichier hors périmètre ; aucune règle de métier placée dans un router ; les autorisations sont correctement appliquées ; les contraintes restent cohérentes. |
+| Avis sur les prêts terminés | [Fiche](../docs/features/avis-prets-termines/fiche.md) / [plan](../docs/features/avis/plan.md) | "Effectue seulement l'étape x du plan. Citez explicitement le plan et indiquez que les modifications doivent rester limitées aux fichiers de cette étape : modifie le code ; ajoute les tests ; lance les tests jusqu’à obtenir un résultat vert. Relis le diff pour que : aucun fichier hors périmètre ; aucune règle de métier placée dans un router ; les autorisations sont correctement appliquées ; les contraintes restent cohérentes." |
 | Favoris | [Fiche](../docs/features/favoris/fiche.md) / [plan](../docs/features/favoris/plan.md) | Même prompt |
 | Acceptation/refus et profils | [Fiche](../docs/features/accref/fiche.md) / [plan](../docs/features/accref/plan.md) | Même prompt |
 
@@ -89,3 +78,5 @@ Côté frontend :
 - `docker compose run --rm -v .\frontend\tests:/code/tests frontend python -m unittest discover -s tests -v` passe intégralement pour le frontend.
 
 ==> Fichier hors plan : un fichier supplémentaire n'était pas prévu dans le plan initial et a dû être modifié pour résoudre un problème rencontré en cours d'exécution.
+
+- Etape 3 pour la fonctionnalité Favoris : Adaptation des mocks dans test_avis_flow.py car ces tests étaient affectés par le nouvel appel aux favoris sur le détail.
