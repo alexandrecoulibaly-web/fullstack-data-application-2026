@@ -17,6 +17,7 @@ ITEM = {
     "description": "Un vélo",
     "tarif_jour": "8.50",
     "disponible": True,
+    "owner": {"id": 1, "display_name": "Alice"},
 }
 
 EMPTY_REVIEWS = {
@@ -195,6 +196,15 @@ class ReservationRequestsFlowTests(unittest.TestCase):
             response = self.client.get("/items/7")
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn("<h2>Prêteur</h2>\n<p>Alice</p>", response.text)
+        self.assertLess(
+            response.text.index("<h2>Statut</h2>"),
+            response.text.index("<h2>Prêteur</h2>"),
+        )
+        self.assertLess(
+            response.text.index("<h2>Prêteur</h2>"),
+            response.text.index("<h2>Réservations</h2>"),
+        )
         self.assertIn('action="/reservations/41/accept"', response.text)
         self.assertIn('action="/reservations/41/reject"', response.text)
         self.assertIn("En attente", response.text)

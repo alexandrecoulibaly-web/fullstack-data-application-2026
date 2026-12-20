@@ -196,6 +196,7 @@ class AuthFlowTests(unittest.TestCase):
             "description": None,
             "tarif_jour": "8.50",
             "disponible": True,
+            "owner": {"id": 1, "display_name": "Alice"},
         }
         with (
             patch("app.routers.items.api_client.get_item", return_value=item),

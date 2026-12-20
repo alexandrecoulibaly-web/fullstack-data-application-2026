@@ -1,5 +1,6 @@
 import json
 import unittest
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 import httpx
@@ -233,7 +234,15 @@ class FavoritesFlowTests(unittest.TestCase):
             response = self.client.get("/favorites", follow_redirects=False)
 
         self.assertEqual(response.status_code, 303)
-        self.assertEqual(response.headers["location"], "/connexion?suivant=%2Ffavorites")
+        self.assertEqual(
+            parse_qs(urlsplit(response.headers["location"]).query),
+            {"auth_required": ["true"], "suivant": ["/favorites"]},
+        )
+        login_page = self.client.get(response.headers["location"])
+        self.assertIn(
+            "Connectez-vous d'abord avant toute action sur Gearshare.",
+            login_page.text,
+        )
         list_favorites.assert_called_once_with(access_token=None)
 
 

@@ -17,6 +17,7 @@ ITEM = {
     "description": "Un vélo",
     "tarif_jour": "8.50",
     "disponible": True,
+    "owner": {"id": 1, "display_name": "Alice"},
 }
 
 EMPTY_REVIEWS = {
